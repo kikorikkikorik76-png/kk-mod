@@ -36,7 +36,7 @@ namespace ui {
         cocos2d::CCPoint points[32];
         for (int i = 0; i < 32; i++) {
             float angle = i * 6.2831853f / 32.f;
-            points[i] = { center.x + radius * std::cos(angle), center.y + radius * std::sin(angle) };
+            points[i] = cocos2d::CCPoint(center.x + radius * std::cos(angle), center.y + radius * std::sin(angle));
         }
         node->drawPolygon(points, 32, color, 0.f, color);
     }
