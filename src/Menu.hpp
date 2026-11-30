@@ -3,24 +3,29 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Popup.hpp>
 
-// Окно мод-меню с вкладками
+#include <string>
+
+// Окно мод-меню с боковыми вкладками
 class KKMenu : public geode::Popup {
 protected:
     cocos2d::CCNode* m_content = nullptr;
-    int m_tab = 0;
+    inline static int s_tab = 0;
+    inline static int s_open = 0;
 
+    ~KKMenu() override;
     bool init();
     void refresh();
     void addButton(
-        std::string const& text, float x, float y, bool active,
-        geode::Function<void()> action, float scale = .6f
+        std::string const& text, cocos2d::CCPoint position, cocos2d::CCSize size,
+        bool active, geode::Function<void()> action, bool showSwitch = false
     );
-    void addText(std::string const& text, float y, float scale = .45f);
+    void addText(std::string const& text, cocos2d::CCPoint position, float scale, cocos2d::ccColor3B color = { 255, 255, 255 });
 
-    void botTab();
-    void playerTab();
+    void togglesTab();
     void speedTab();
+    void botTab();
 
 public:
     static KKMenu* create();
+    static bool isOpen() { return s_open > 0; }
 };

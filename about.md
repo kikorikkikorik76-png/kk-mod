@@ -1,9 +1,10 @@
 # KK Mod
 
-Open the menu with the **KK** button in the main menu or in the pause menu.
+Tap the floating **KK** button to open the menu. Drag it anywhere.
+During gameplay the button is hidden until you pause (see Level tab).
 
+- **Player / Visual / HUD / Level**: toggles
+- **Speed**: speedhack and music speed
 - **Bot**: record and play back macros (turn off "Click Between Steps" for accuracy)
-- **Player**: noclip, instant retry
-- **Speed**: speedhack
 
-**Safe mode**: attempts with noclip, speedhack or bot playback do not save progress.
+**Safe mode**: attempts with noclip, hitboxes, speedhack or bot playback do not save progress.
