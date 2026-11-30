@@ -29,11 +29,11 @@ namespace {
 }
 
 class $modify(KKPlayLayer, PlayLayer) {
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
         s_tainted = false;
         s_forcedTestMode = false;
         bot::onLevelStart(this, level);
-        return PlayLayer::init(level, useReplay, dontCreateObjects);
+        return PlayLayer::init(level, dontCreateObjects);
     }
 
     void resetLevel() {
