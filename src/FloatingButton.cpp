@@ -36,8 +36,8 @@ namespace {
             if (!CCNode::init()) return false;
 
             auto circle = CCDrawNode::create();
-            circle->drawDot({ 0.f, 0.f }, RADIUS, ui::ACCENT);
-            circle->drawDot({ 0.f, 0.f }, RADIUS - 2.f, ui::BACKGROUND);
+            ui::circle(circle, { 0.f, 0.f }, RADIUS, ui::ACCENT);
+            ui::circle(circle, { 0.f, 0.f }, RADIUS - 2.f, ui::BACKGROUND);
             this->addChild(circle);
 
             auto label = CCLabelBMFont::create("KK", "bigFont.fnt");

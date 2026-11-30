@@ -128,10 +128,11 @@ void KKMenu::addButton(
         float x = size.width - 28.f;
         float y = size.height / 2.f;
         auto color = active ? ui::ACCENT : ui::OFF;
-        knob->drawDot({ x + 6.f, y }, 6.f, color);
-        knob->drawDot({ x + 11.f, y }, 6.f, color);
-        knob->drawDot({ x + 16.f, y }, 6.f, color);
-        knob->drawDot({ active ? x + 16.f : x + 6.f, y }, 4.5f, { 1.f, 1.f, 1.f, 1.f });
+        ui::circle(knob, { x + 6.f, y }, 6.f, color);
+        ui::circle(knob, { x + 16.f, y }, 6.f, color);
+        cocos2d::CCPoint bar[4] = { { x + 6.f, y - 6.f }, { x + 16.f, y - 6.f }, { x + 16.f, y + 6.f }, { x + 6.f, y + 6.f } };
+        knob->drawPolygon(bar, 4, color, 0.f, color);
+        ui::circle(knob, { active ? x + 16.f : x + 6.f, y }, 4.5f, { 1.f, 1.f, 1.f, 1.f });
         node->addChild(knob);
     }
     else {

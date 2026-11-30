@@ -2,6 +2,8 @@
 
 #include <Geode/Geode.hpp>
 
+#include <cmath>
+
 // Цвета и простые элементы оформления мода
 namespace ui {
     inline cocos2d::ccColor4F const BACKGROUND = { .055f, .065f, .10f, .98f };
@@ -27,5 +29,15 @@ namespace ui {
         node->drawPolygon(points, 8, fill, borderWidth, border);
         node->setContentSize(size);
         return node;
+    }
+
+    // Круг из многоугольника (drawDot в игре рисует квадрат)
+    inline void circle(cocos2d::CCDrawNode* node, cocos2d::CCPoint center, float radius, cocos2d::ccColor4F color) {
+        cocos2d::CCPoint points[32];
+        for (int i = 0; i < 32; i++) {
+            float angle = i * 6.2831853f / 32.f;
+            points[i] = { center.x + radius * std::cos(angle), center.y + radius * std::sin(angle) };
+        }
+        node->drawPolygon(points, 32, color, 0.f, color);
     }
 }
