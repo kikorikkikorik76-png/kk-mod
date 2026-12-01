@@ -1,0 +1,22 @@
+#pragma once
+
+#include "Assets.hpp"
+
+#include <Geode/Geode.hpp>
+#include <Geode/binding/GameObject.hpp>
+#include <Geode/binding/LevelEditorLayer.hpp>
+
+#include <string>
+
+// Структуры в редакторе: метки START/STOP, стыковка и автосборка
+namespace structures {
+    GameObject* addMarkerAtCenter(LevelEditorLayer* editor, bool start);
+    // Сохраняет выделенную структуру, возвращает её имя
+    geode::Result<std::string, std::string> upload(LevelEditorLayer* editor, std::string const& category);
+    // Ставит структуру к последнему STOP, а без него в центр экрана
+    cocos2d::CCArray* insert(LevelEditorLayer* editor, assets::Asset const& asset);
+    // Добавляет случайную структуру режима последнего портала
+    geode::Result<void, std::string> buildNext(
+        LevelEditorLayer* editor, cocos2d::CCArray* added, std::string& lastName
+    );
+}

@@ -1,5 +1,6 @@
 #include "BuilderMenu.hpp"
 #include "Assets.hpp"
+#include "Structures.hpp"
 #include "Ui.hpp"
 
 #include <Geode/binding/EditorUI.hpp>
@@ -19,7 +20,7 @@ namespace {
     constexpr std::array<char const*, 9> CATEGORIES = {
         "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Swing", "Other"
     };
-    constexpr int PER_PAGE = 5;
+    constexpr int PER_PAGE = 4;
     constexpr float WIDTH = 450.f;
     constexpr float HEIGHT = 290.f;
 }
@@ -108,13 +109,20 @@ void BuilderMenu::refresh() {
     int pages = std::max(1, (static_cast<int>(list.size()) + PER_PAGE - 1) / PER_PAGE);
     m_page = std::clamp(m_page, 0, pages - 1);
 
-    this->addButton("Save selected objects", { 221.f, 230.f }, { 220.f, 28.f }, true,
-        [this] { this->saveSelection(); });
-    this->addButton("Export file", { 391.f, 230.f }, { 104.f, 28.f }, false,
-        [this] { this->exportFile(); });
+    if (assets::ADMIN) {
+        this->addButton("Upload selected", { 221.f, 232.f }, { 220.f, 26.f }, true,
+            [this] { this->saveSelection(); });
+        this->addButton("Export file", { 391.f, 232.f }, { 104.f, 26.f }, false,
+            [this] { this->exportFile(); });
+    }
+
+    this->addButton("+ START", { 149.f, 201.f }, { 76.f, 26.f }, false, [this] { this->addMarker(true); });
+    this->addButton("+ STOP", { 231.f, 201.f }, { 76.f, 26.f }, false, [this] { this->addMarker(false); });
+    this->addButton("Auto x1", { 313.f, 201.f }, { 76.f, 26.f }, true, [this] { this->autoBuild(1); });
+    this->addButton("Auto x5", { 395.f, 201.f }, { 76.f, 26.f }, true, [this] { this->autoBuild(5); });
 
     if (list.empty()) {
-        this->addText("No assets here yet", { 276.f, 140.f }, .45f);
+        this->addText("No structures here yet", { 276.f, 125.f }, .45f);
     }
 
     for (int row = 0; row < PER_PAGE; row++) {
@@ -122,19 +130,20 @@ void BuilderMenu::refresh() {
         if (index >= list.size()) break;
 
         auto asset = list[index];
-        float y = 194.f - row * 31.f;
+        float y = 167.f - row * 31.f;
+        bool removable = assets::ADMIN && !asset.builtIn;
         auto count = std::count(asset.objects.begin(), asset.objects.end(), ';');
         this->addButton(
-            fmt::format("{} ({} obj)", asset.name, std::max<long>(1, count)),
-            { asset.builtIn ? 276.f : 255.f, y },
-            { asset.builtIn ? 332.f : 290.f, 27.f }, false,
-            [this, objects = asset.objects] { this->insert(objects); }
+            fmt::format("{} ({} obj){}", asset.name, std::max<long>(1, count), asset.marks ? "" : " - no START/STOP"),
+            { removable ? 255.f : 276.f, y },
+            { removable ? 290.f : 332.f, 27.f }, false,
+            [this, asset] { this->insert(asset); }
         );
-        if (!asset.builtIn) {
+        if (removable) {
             this->addButton("X", { 424.f, y }, { 36.f, 27.f }, false,
                 [this, category = asset.category, name = asset.name] {
                     createQuickPopup(
-                        "Delete asset", fmt::format("Delete {}?", name), "Cancel", "Delete",
+                        "Delete structure", fmt::format("Delete {}?", name), "Cancel", "Delete",
                         [ref = Ref<BuilderMenu>(this), category, name](FLAlertLayer*, bool yes) {
                             if (!yes) return;
                             assets::remove(category, name);
@@ -148,61 +157,63 @@ void BuilderMenu::refresh() {
     this->addButton("<", { 200.f, 36.f }, { 50.f, 24.f }, false, [this] { m_page--; });
     this->addText(fmt::format("{} / {}", m_page + 1, pages), { 276.f, 36.f }, .35f);
     this->addButton(">", { 352.f, 36.f }, { 50.f, 24.f }, false, [this] { m_page++; });
-    this->addText("Tap an asset to insert it in the middle of the screen", { 276.f, 15.f }, .27f);
+    this->addText("A structure's START connects to the last STOP in the level", { 276.f, 15.f }, .27f);
 }
 
 void BuilderMenu::saveSelection() {
     auto editor = m_pause->m_editorLayer;
-    auto editorUI = editor ? editor->m_editorUI : nullptr;
-    if (!editorUI) return;
+    if (!editor || !editor->m_editorUI) return;
 
-    auto selected = editorUI->getSelectedObjects();
-    if (!selected || selected->count() == 0) {
-        Notification::create("Select objects in the editor first", NotificationIcon::Warning)->show();
-        return;
-    }
-
-    auto copy = CCArray::create();
-    copy->addObjectsFromArray(selected);
-    std::string objects = editorUI->copyObjects(copy, false, false);
-
-    auto name = assets::add(CATEGORIES[s_category], objects);
-    if (name.empty()) {
-        Notification::create("Could not save the asset", NotificationIcon::Error)->show();
+    auto result = structures::upload(editor, CATEGORIES[s_category]);
+    if (result.isErr()) {
+        Notification::create(result.unwrapErr(), NotificationIcon::Warning)->show();
         return;
     }
     m_page = 100000;
-    Notification::create(fmt::format("Saved: {}", name), NotificationIcon::Success)->show();
+    Notification::create(fmt::format("Uploaded: {}", result.unwrap()), NotificationIcon::Success)->show();
 }
 
-void BuilderMenu::insert(std::string const& objects) {
+void BuilderMenu::addMarker(bool start) {
     auto editor = m_pause->m_editorLayer;
-    auto editorUI = editor ? editor->m_editorUI : nullptr;
-    if (!editorUI || !editor->m_objectLayer) return;
+    if (!editor || !editor->m_editorUI) return;
 
-    editorUI->deselectAll();
-    auto pasted = editorUI->pasteObjects(objects, false, false);
-    if (!pasted || pasted->count() == 0) {
-        Notification::create("Could not insert the asset", NotificationIcon::Error)->show();
+    auto objects = CCArray::create();
+    if (auto marker = structures::addMarkerAtCenter(editor, start)) objects->addObject(marker);
+    this->finish(objects);
+}
+
+void BuilderMenu::insert(assets::Asset const& asset) {
+    auto editor = m_pause->m_editorLayer;
+    if (!editor || !editor->m_editorUI) return;
+
+    auto pasted = structures::insert(editor, asset);
+    if (!pasted) {
+        Notification::create("Could not insert the structure", NotificationIcon::Error)->show();
         return;
     }
+    this->finish(pasted);
+}
 
-    float left = 1e9f;
-    float right = -1e9f;
-    for (auto object : CCArrayExt<GameObject*>(pasted)) {
-        left = std::min(left, object->getPositionX());
-        right = std::max(right, object->getPositionX());
+void BuilderMenu::autoBuild(int count) {
+    auto editor = m_pause->m_editorLayer;
+    if (!editor || !editor->m_editorUI) return;
+
+    auto all = CCArray::create();
+    std::string last;
+    for (int i = 0; i < count; i++) {
+        auto result = structures::buildNext(editor, all, last);
+        if (result.isErr()) {
+            Notification::create(result.unwrapErr(), NotificationIcon::Warning)->show();
+            break;
+        }
     }
+    if (all->count() > 0) this->finish(all);
+}
 
-    // Сдвигаем только по горизонтали на целое число клеток: высота геймплея сохраняется
-    auto size = CCDirector::get()->getWinSize();
-    auto center = editor->m_objectLayer->convertToNodeSpace({ size.width / 2.f, size.height / 2.f });
-    float offset = std::round((center.x - (left + right) / 2.f) / 30.f) * 30.f;
-    for (auto object : CCArrayExt<GameObject*>(pasted)) {
-        editorUI->moveObject(object, { offset, 0.f });
-    }
-
-    editorUI->selectObjects(pasted, true);
+void BuilderMenu::finish(CCArray* objects) {
+    auto editorUI = m_pause->m_editorLayer->m_editorUI;
+    editorUI->deselectAll();
+    if (objects->count() > 0) editorUI->selectObjects(objects, true);
     editorUI->updateButtons();
     editorUI->updateObjectInfoLabel();
 

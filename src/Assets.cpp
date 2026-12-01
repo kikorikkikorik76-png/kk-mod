@@ -8,7 +8,7 @@
 using namespace geode::prelude;
 
 namespace {
-    // Формат файла: категория <TAB> имя <TAB> объекты, по одному ассету в строке
+    // Формат файла: категория <TAB> имя <TAB> объекты [<TAB> sx,sy,ex,ey], по ассету в строке
     void read(asp::fs::Path const& path, bool builtIn, std::vector<assets::Asset>& out) {
         auto result = file::readString(path);
         if (result.isErr()) return;
@@ -24,12 +24,23 @@ namespace {
             auto second = line.find('\t', first + 1);
             if (second == std::string::npos || second + 1 >= line.size()) continue;
 
-            out.push_back({
+            auto third = line.find('\t', second + 1);
+            assets::Asset asset {
                 line.substr(0, first),
                 line.substr(first + 1, second - first - 1),
-                line.substr(second + 1),
-                builtIn
-            });
+                line.substr(second + 1, third == std::string::npos ? std::string::npos : third - second - 1),
+                builtIn,
+                std::nullopt
+            };
+            if (third != std::string::npos) {
+                std::istringstream numbers(line.substr(third + 1));
+                assets::Marks m;
+                char comma;
+                if (numbers >> m.start.x >> comma >> m.start.y >> comma >> m.stop.x >> comma >> m.stop.y) {
+                    asset.marks = m;
+                }
+            }
+            out.push_back(std::move(asset));
         }
     }
 
@@ -46,7 +57,12 @@ namespace {
     std::string serialize(std::vector<assets::Asset> const& list) {
         std::string text;
         for (auto const& a : list) {
-            text += fmt::format("{}\t{}\t{}\n", a.category, a.name, a.objects);
+            text += fmt::format("{}\t{}\t{}", a.category, a.name, a.objects);
+            if (a.marks) {
+                auto const& m = *a.marks;
+                text += fmt::format("\t{},{},{},{}", m.start.x, m.start.y, m.stop.x, m.stop.y);
+            }
+            text += "\n";
         }
         return text;
     }
@@ -65,7 +81,7 @@ namespace assets {
         return list;
     }
 
-    std::string add(std::string const& category, std::string const& objects) {
+    std::string add(std::string const& category, std::string const& objects, Marks marks) {
         if (objects.empty()) return "";
 
         // Не перезаписываем библиотеку, если существующий файл не читается
@@ -80,7 +96,7 @@ namespace assets {
         }
 
         auto list = userAssets();
-        list.push_back({ category, name, objects, false });
+        list.push_back({ category, name, objects, false, marks });
         return write(list) ? name : "";
     }
 

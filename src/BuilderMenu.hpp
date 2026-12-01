@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Assets.hpp"
+
 #include <Geode/Geode.hpp>
 #include <Geode/binding/EditorPauseLayer.hpp>
 #include <Geode/ui/Popup.hpp>
@@ -23,7 +25,10 @@ protected:
     void addText(std::string const& text, cocos2d::CCPoint position, float scale);
 
     void saveSelection();
-    void insert(std::string const& objects);
+    void addMarker(bool start);
+    void insert(assets::Asset const& asset);
+    void autoBuild(int count);
+    void finish(cocos2d::CCArray* objects);
     void exportFile();
 
 public:
