@@ -8,14 +8,17 @@
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
 
+#include <utility>
 #include <vector>
 
 using namespace geode::prelude;
 
 namespace {
-    // Номера кнопок в палитре, которых нет среди объектов игры
-    constexpr int START_BUTTON = 29001;
-    constexpr int STOP_BUTTON = 29002;
+    // Настоящий объект игры, на котором основаны оба блока
+    constexpr int BASE_OBJECT = 1;
+    // Метки наших кнопок палитры
+    constexpr int START_TAG = 29001;
+    constexpr int STOP_TAG = 29002;
     // Жёлтый орб: по нему находим вкладку орбов
     constexpr int YELLOW_ORB = 36;
 
@@ -97,6 +100,12 @@ namespace {
 }
 
 class $modify(KKEditorUI, EditorUI) {
+    struct Fields {
+        // Выбранный в палитре блок: START_TAG, STOP_TAG или 0
+        int chosen = 0;
+        std::vector<std::pair<int, CCSprite*>> art;
+    };
+
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) return false;
 
@@ -121,21 +130,28 @@ class $modify(KKEditorUI, EditorUI) {
             if (!orbs) continue;
 
             for (bool start : { true, false }) {
-                // Такой же фон кнопки, как у остальных объектов палитры
-                auto art = CCSprite::create(start ? "start-block.png"_spr : "stop-block.png"_spr);
-                if (!art) continue;
-                auto label = CCLabelBMFont::create(start ? "START" : "STOP", "bigFont.fnt");
-                label->limitLabelWidth(art->getContentSize().width * .82f, 2.f, .05f);
-                label->setPosition(art->getContentSize() / 2.f);
-                art->addChild(label);
-                art->setScale(24.f / art->getContentSize().width);
-                auto sprite = ButtonSprite::create(art, 32, true, 32.f, "GJ_button_04.png", 1.f);
+                // Кнопку строит сама игра, чтобы внутри было всё, что она ожидает
+                auto item = this->getCreateBtn(BASE_OBJECT, 4);
+                if (!item) continue;
+                int tag = start ? START_TAG : STOP_TAG;
+                item->setTag(tag);
+                item->setTarget(this, menu_selector(KKEditorUI::onMarkerButton));
 
-                auto item = CreateMenuItem::create(
-                    sprite, nullptr, this, menu_selector(EditorUI::onCreateButton)
-                );
-                item->m_objectID = start ? START_BUTTON : STOP_BUTTON;
-                m_createButtonArray->addObject(item);
+                // Поверх значка обычного блока кладём свой рисунок
+                auto art = CCSprite::create(start ? "start-block.png"_spr : "stop-block.png"_spr);
+                if (art) {
+                    auto label = CCLabelBMFont::create(start ? "START" : "STOP", "bigFont.fnt");
+                    label->limitLabelWidth(art->getContentSize().width * .82f, 2.f, .05f);
+                    label->setPosition(art->getContentSize() / 2.f);
+                    art->addChild(label);
+                    art->setCascadeColorEnabled(true);
+                    art->setScale(28.f / art->getContentSize().width);
+                    art->setPosition(item->getContentSize() / 2.f);
+                    item->addChild(art, 100);
+                    m_fields->art.push_back({ tag, art });
+                }
+
+                if (!m_createButtonArray->containsObject(item)) m_createButtonArray->addObject(item);
                 bar->m_buttonArray->addObject(item);
             }
 
@@ -150,9 +166,38 @@ class $modify(KKEditorUI, EditorUI) {
         }
     }
 
+    // Затемняем выбранный блок, как игра делает с обычными кнопками
+    void highlightMarkers() {
+        for (auto const& [tag, art] : m_fields->art) {
+            bool active = m_fields->chosen == tag && m_selectedObjectIndex == BASE_OBJECT;
+            art->setColor(active ? ccColor3B { 127, 127, 127 } : ccColor3B { 255, 255, 255 });
+        }
+    }
+
+    void onMarkerButton(CCObject* sender) {
+        int tag = static_cast<CCNode*>(sender)->getTag();
+        bool again = m_fields->chosen == tag && m_selectedObjectIndex == BASE_OBJECT;
+        // Повторное нажатие снимает выбор
+        m_fields->chosen = again ? 0 : tag;
+        m_selectedObjectIndex = again ? 0 : BASE_OBJECT;
+        this->updateCreateMenu(false);
+        this->highlightMarkers();
+    }
+
+    void onCreateButton(CCObject* sender) {
+        // Выбрали обычный объект: наш блок больше не выбран
+        bool wasMarker = m_fields->chosen != 0;
+        m_fields->chosen = 0;
+        // Иначе нажатие на обычный блок после нашего считалось бы снятием выбора
+        if (wasMarker) m_selectedObjectIndex = 0;
+        EditorUI::onCreateButton(sender);
+        this->highlightMarkers();
+    }
+
     GameObject* createObject(int objectID, CCPoint position) {
-        if (objectID == START_BUTTON || objectID == STOP_BUTTON) {
-            return structures::createMarker(m_editorLayer, objectID == START_BUTTON, position);
+        int chosen = m_fields->chosen;
+        if (chosen != 0 && objectID == BASE_OBJECT && m_selectedObjectIndex == BASE_OBJECT) {
+            return structures::createMarker(m_editorLayer, chosen == START_TAG, position);
         }
         return EditorUI::createObject(objectID, position);
     }
