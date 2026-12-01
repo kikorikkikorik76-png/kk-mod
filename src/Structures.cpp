@@ -147,7 +147,7 @@ namespace structures {
         else {
             // Сдвиг на целое число клеток: высота сохраняется
             float anchor = asset.marks ? corner.x + asset.marks->start.x : corner.x;
-            offset = { std::round((screenCenter(editor).x - anchor) / 30.f) * 30.f, 0.f };
+            offset = CCPoint(std::round((screenCenter(editor).x - anchor) / 30.f) * 30.f, 0.f);
         }
         for (auto object : CCArrayExt<GameObject*>(pasted)) {
             editorUI->moveObject(object, offset);
