@@ -109,7 +109,7 @@ namespace structures {
         return placeMarker(editor, start, cell);
     }
 
-    Result<std::string, std::string> upload(LevelEditorLayer* editor, std::string const& category) {
+    Result<std::string, std::string> upload(LevelEditorLayer* editor, std::string const& category, int difficulty) {
         auto editorUI = editor->m_editorUI;
         auto selected = editorUI->getSelectedObjects();
         if (!selected || selected->count() == 0) return Err(std::string("Select the structure first"));
@@ -131,7 +131,7 @@ namespace structures {
         assets::Marks marks { starts[0]->getPosition() - corner, stops[0]->getPosition() - corner };
         std::string objects = editorUI->copyObjects(body, false, false);
 
-        auto name = assets::add(category, objects, marks);
+        auto name = assets::add(category, objects, marks, difficulty);
         if (name.empty()) return Err(std::string("Could not save the structure"));
         return Ok(name);
     }
@@ -170,7 +170,7 @@ namespace structures {
         return pasted;
     }
 
-    Result<void, std::string> buildNext(LevelEditorLayer* editor, CCArray* added, std::string& lastName) {
+    Result<void, std::string> buildNext(LevelEditorLayer* editor, CCArray* added, std::string& lastName, int difficulty) {
         auto stop = lastStop(editor);
         if (!stop) return Err(std::string("Place a STOP block where building should begin"));
 
@@ -178,13 +178,13 @@ namespace structures {
         auto mode = modeAt(editor, x);
 
         std::vector<assets::Asset> candidates;
-        for (auto& asset : assets::load()) {
+        for (auto& asset : assets::forSelection(mode, difficulty)) {
             // Структуры, которые не двигают STOP вперёд, зациклили бы сборку
             if (asset.category == mode && asset.marks && asset.marks->stop.x > asset.marks->start.x) {
                 candidates.push_back(std::move(asset));
             }
         }
-        if (candidates.empty()) return Err(fmt::format("No {} structures with START and STOP", mode));
+        if (candidates.empty()) return Err(fmt::format("No {} structures for this difficulty", mode));
 
         // Не ставим одну и ту же структуру два раза подряд, если есть другие
         if (candidates.size() > 1) {

@@ -89,23 +89,28 @@ void BuilderMenu::refresh() {
             [this, i] { s_category = i; m_page = 0; });
     }
 
-    std::vector<assets::Asset> list;
-    for (auto& asset : assets::load()) {
-        if (asset.category == CATEGORIES[s_category]) list.push_back(std::move(asset));
-    }
+    auto list = assets::forSelection(CATEGORIES[s_category], assets::difficulty());
 
     int pages = std::max(1, (static_cast<int>(list.size()) + PER_PAGE - 1) / PER_PAGE);
     m_page = std::clamp(m_page, 0, pages - 1);
 
-    if (assets::ADMIN) {
-        this->addButton("Upload selected", { 211.f, 230.f }, 190.f, "GJ_button_01.png",
-            [this] { this->saveSelection(); });
-        this->addButton("Export", { 378.f, 230.f }, 110.f, "GJ_button_05.png",
-            [this] { this->exportFile(); });
-    }
+    // Выбор сложности
+    this->addButton("<", { 130.f, 233.f }, 36.f, "GJ_button_01.png", [this] {
+        assets::setDifficulty(assets::difficulty() - 1);
+        m_page = 0;
+    });
+    this->addText(assets::DIFFICULTY_NAMES[assets::difficulty()], { 276.f, 233.f }, .55f);
+    this->addButton(">", { 422.f, 233.f }, 36.f, "GJ_button_01.png", [this] {
+        assets::setDifficulty(assets::difficulty() + 1);
+        m_page = 0;
+    });
 
-    this->addButton("Build x1", { 213.f, 200.f }, 120.f, "GJ_button_02.png", [this] { this->autoBuild(1); });
-    this->addButton("Build x5", { 345.f, 200.f }, 120.f, "GJ_button_02.png", [this] { this->autoBuild(5); });
+    this->addButton("Build x1", { 148.f, 203.f }, 80.f, "GJ_button_02.png", [this] { this->autoBuild(1); });
+    this->addButton("Build x5", { 234.f, 203.f }, 80.f, "GJ_button_02.png", [this] { this->autoBuild(5); });
+    if (assets::ADMIN) {
+        this->addButton("Upload", { 322.f, 203.f }, 92.f, "GJ_button_01.png", [this] { this->saveSelection(); });
+        this->addButton("Export", { 405.f, 203.f }, 66.f, "GJ_button_05.png", [this] { this->exportFile(); });
+    }
 
     if (list.empty()) {
         this->addText("No structures here yet", { 276.f, 125.f }, .45f);
@@ -116,7 +121,7 @@ void BuilderMenu::refresh() {
         if (index >= list.size()) break;
 
         auto asset = list[index];
-        float y = 167.f - row * 31.f;
+        float y = 168.f - row * 31.f
         bool removable = assets::ADMIN && !asset.builtIn;
         auto count = std::count(asset.objects.begin(), asset.objects.end(), ';');
         this->addButton(
@@ -150,7 +155,7 @@ void BuilderMenu::saveSelection() {
     auto editor = m_pause->m_editorLayer;
     if (!editor || !editor->m_editorUI) return;
 
-    auto result = structures::upload(editor, CATEGORIES[s_category]);
+    auto result = structures::upload(editor, CATEGORIES[s_category], assets::difficulty());
     if (result.isErr()) {
         Notification::create(result.unwrapErr(), NotificationIcon::Warning)->show();
         return;
@@ -178,7 +183,7 @@ void BuilderMenu::autoBuild(int count) {
     auto all = CCArray::create();
     std::string last;
     for (int i = 0; i < count; i++) {
-        auto result = structures::buildNext(editor, all, last);
+        auto result = structures::buildNext(editor, all, last, assets::difficulty());
         if (result.isErr()) {
             Notification::create(result.unwrapErr(), NotificationIcon::Warning)->show();
             break;

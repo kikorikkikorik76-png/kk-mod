@@ -1,8 +1,11 @@
 #include "Assets.hpp"
 
+#include "Generator.hpp"
+
 #include <Geode/utils/file.hpp>
 
 #include <algorithm>
+#include <array>
 #include <sstream>
 
 using namespace geode::prelude;
@@ -38,6 +41,8 @@ namespace {
                 char comma;
                 if (numbers >> m.start.x >> comma >> m.start.y >> comma >> m.stop.x >> comma >> m.stop.y) {
                     asset.marks = m;
+                    int level;
+                    if (numbers >> comma >> level) asset.difficulty = level;
                 }
             }
             out.push_back(std::move(asset));
@@ -61,6 +66,7 @@ namespace {
             if (a.marks) {
                 auto const& m = *a.marks;
                 text += fmt::format("\t{},{},{},{}", m.start.x, m.start.y, m.stop.x, m.stop.y);
+                if (a.difficulty >= 0) text += fmt::format(",{}", a.difficulty);
             }
             text += "\n";
         }
@@ -81,7 +87,41 @@ namespace assets {
         return list;
     }
 
-    std::string add(std::string const& category, std::string const& objects, Marks marks) {
+    int difficulty() {
+        return std::clamp(Mod::get()->getSavedValue<int>("difficulty", 0), 0, 9);
+    }
+
+    void setDifficulty(int value) {
+        Mod::get()->setSavedValue<int>("difficulty", std::clamp(value, 0, 9));
+    }
+
+    std::vector<Asset> forSelection(std::string const& category, int difficulty) {
+        constexpr std::array<char const*, generator::MODES> MODES = {
+            "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Swing"
+        };
+        int level = std::clamp(difficulty, 0, 9);
+
+        std::vector<Asset> list;
+        for (auto& asset : load()) {
+            if (asset.category == category && (asset.difficulty < 0 || asset.difficulty == level)) {
+                list.push_back(std::move(asset));
+            }
+        }
+        for (int mode = 0; mode < generator::MODES; mode++) {
+            if (category != MODES[mode]) continue;
+            for (int i = 0; i < generator::PER_DIFFICULTY; i++) {
+                auto piece = generator::make(mode, level, i);
+                list.push_back({
+                    category, fmt::format("{} {}", DIFFICULTY_NAMES[level], i + 1), piece.objects, true,
+                    Marks { cocos2d::CCPoint(piece.startX, piece.startY), cocos2d::CCPoint(piece.stopX, piece.stopY) },
+                    level
+                });
+            }
+        }
+        return list;
+    }
+
+    std::string add(std::string const& category, std::string const& objects, Marks marks, int difficulty) {
         if (objects.empty()) return "";
 
         // Не перезаписываем библиотеку, если существующий файл не читается
@@ -96,7 +136,7 @@ namespace assets {
         }
 
         auto list = userAssets();
-        list.push_back({ category, name, objects, false, marks });
+        list.push_back({ category, name, objects, false, marks, difficulty });
         return write(list) ? name : "";
     }
 
