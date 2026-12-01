@@ -121,7 +121,7 @@ void BuilderMenu::refresh() {
         if (index >= list.size()) break;
 
         auto asset = list[index];
-        float y = 168.f - row * 31.f
+        float y = 168.f - row * 31.f;
         bool removable = assets::ADMIN && !asset.builtIn;
         auto count = std::count(asset.objects.begin(), asset.objects.end(), ';');
         this->addButton(
