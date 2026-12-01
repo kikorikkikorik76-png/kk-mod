@@ -1,5 +1,4 @@
-# Gameplay Builder
+# Gameplay Builder (Geode mod)
 
-Мод для Geometry Dash 2.2091 (Android, Geode 6.0.0): библиотека геймплея и автосборка в редакторе.
-
-Готовый `.geode`: вкладка **Actions** → последний запуск → **Build Output**.
+Pause menu in editor -> Gameplay Builder -> difficulty, BPM, offset -> Build gameplay.
+The mod runs a playtest, clicks on the beat and builds the obstacles and portals around its own path.

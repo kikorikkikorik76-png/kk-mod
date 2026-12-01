@@ -5,15 +5,7 @@
 	},
 	"id": "kikorik.kk-mod",
 	"name": "Gameplay Builder",
-	"version": "v1.5.0",
+	"version": "v2.0.0",
 	"developer": "kikorik",
-	"description": "Save your best gameplay and build levels from it in a few taps",
-	"resources": {
-		"files": [
-			"resources/default.kkassets"
-		],
-		"sprites": [
-			"resources/*.png"
-		]
-	}
+	"description": "Press Build gameplay: the mod plays a playtest to the beat of your music and builds spikes, blocks, portals and speed changes as it goes"
 }
