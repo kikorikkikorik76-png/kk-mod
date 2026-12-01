@@ -2,8 +2,6 @@
 
 #include <Geode/binding/EditorUI.hpp>
 #include <Geode/binding/LevelSettingsObject.hpp>
-#include <Geode/binding/TextGameObject.hpp>
-#include <Geode/utils/base64.hpp>
 #include <Geode/utils/random.hpp>
 
 #include <algorithm>
@@ -14,22 +12,25 @@
 using namespace geode::prelude;
 
 namespace {
-    // Метки это обычные текстовые объекты игры, поэтому они сохраняются в уровне
-    constexpr int TEXT_OBJECT = 914;
-    constexpr char const* START_TEXT = "KK START";
-    constexpr char const* STOP_TEXT = "KK STOP";
+    // Блоки START и STOP: обычный квадратный блок без касания с особой группой,
+    // поэтому они сохраняются в уровне. Их внешний вид рисует editor.cpp
+    constexpr int BASE_OBJECT = 1;
+    constexpr int START_GROUP = 9998;
+    constexpr int STOP_GROUP = 9999;
 
-    bool isMarker(GameObject* object, char const* text) {
-        if (object->m_objectID != TEXT_OBJECT) return false;
-        auto textObject = typeinfo_cast<TextGameObject*>(object);
-        return textObject && std::string(textObject->m_text) == text;
+    bool hasGroup(GameObject* object, int group) {
+        if (object->m_objectID != BASE_OBJECT || !object->m_groups) return false;
+        for (int i = 0; i < object->m_groupCount && i < 10; i++) {
+            if (object->m_groups->at(i) == group) return true;
+        }
+        return false;
     }
 
     // Самый правый STOP в уровне
     GameObject* lastStop(LevelEditorLayer* editor) {
         GameObject* found = nullptr;
         for (auto object : CCArrayExt<GameObject*>(editor->m_objects)) {
-            if (!isMarker(object, STOP_TEXT)) continue;
+            if (!structures::isStop(object)) continue;
             if (!found || object->getPositionX() > found->getPositionX()) found = object;
         }
         return found;
@@ -49,11 +50,12 @@ namespace {
         return result;
     }
 
-    GameObject* createMarker(LevelEditorLayer* editor, char const* text, CCPoint position) {
+    // Ставит блок точно в указанную точку
+    GameObject* placeMarker(LevelEditorLayer* editor, bool start, CCPoint position) {
         auto editorUI = editor->m_editorUI;
         auto data = fmt::format(
-            "1,{},2,{},3,{},31,{},32,0.5;",
-            TEXT_OBJECT, position.x, position.y, utils::base64::encode(std::string_view(text))
+            "1,{},2,{},3,{},57,{},121,1;",
+            BASE_OBJECT, position.x, position.y, start ? START_GROUP : STOP_GROUP
         );
         auto pasted = editorUI->pasteObjects(data, false, false);
         if (!pasted || pasted->count() == 0) return nullptr;
@@ -91,13 +93,20 @@ namespace {
 }
 
 namespace structures {
-    GameObject* addMarkerAtCenter(LevelEditorLayer* editor, bool start) {
-        auto center = screenCenter(editor);
-        CCPoint position = {
-            std::floor(center.x / 30.f) * 30.f + 15.f,
-            std::floor(center.y / 30.f) * 30.f + 15.f
+    bool isStart(GameObject* object) {
+        return hasGroup(object, START_GROUP);
+    }
+
+    bool isStop(GameObject* object) {
+        return hasGroup(object, STOP_GROUP);
+    }
+
+    GameObject* createMarker(LevelEditorLayer* editor, bool start, CCPoint position) {
+        CCPoint cell = {
+            std::floor(position.x / 30.f) * 30.f + 15.f,
+            std::floor(position.y / 30.f) * 30.f + 15.f
         };
-        return createMarker(editor, start ? START_TEXT : STOP_TEXT, position);
+        return placeMarker(editor, start, cell);
     }
 
     Result<std::string, std::string> upload(LevelEditorLayer* editor, std::string const& category) {
@@ -109,8 +118,8 @@ namespace structures {
         std::vector<GameObject*> starts;
         std::vector<GameObject*> stops;
         for (auto object : CCArrayExt<GameObject*>(selected)) {
-            if (isMarker(object, START_TEXT)) starts.push_back(object);
-            else if (isMarker(object, STOP_TEXT)) stops.push_back(object);
+            if (isStart(object)) starts.push_back(object);
+            else if (isStop(object)) stops.push_back(object);
             else body->addObject(object);
         }
         if (starts.size() != 1 || stops.size() != 1) {
@@ -156,7 +165,7 @@ namespace structures {
         if (asset.marks) {
             auto end = corner + offset + asset.marks->stop;
             if (previous) editorUI->deleteObject(previous, false);
-            if (auto marker = createMarker(editor, STOP_TEXT, end)) pasted->addObject(marker);
+            if (auto marker = placeMarker(editor, false, end)) pasted->addObject(marker);
         }
         return pasted;
     }

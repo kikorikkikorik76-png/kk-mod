@@ -19,13 +19,12 @@ protected:
     bool init(EditorPauseLayer* pause);
     void refresh();
     void addButton(
-        std::string const& text, cocos2d::CCPoint position, cocos2d::CCSize size,
-        bool active, geode::Function<void()> action
+        std::string const& text, cocos2d::CCPoint position, float width,
+        char const* background, geode::Function<void()> action
     );
     void addText(std::string const& text, cocos2d::CCPoint position, float scale);
 
     void saveSelection();
-    void addMarker(bool start);
     void insert(assets::Asset const& asset);
     void autoBuild(int count);
     void finish(cocos2d::CCArray* objects);

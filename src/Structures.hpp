@@ -10,7 +10,10 @@
 
 // Структуры в редакторе: метки START/STOP, стыковка и автосборка
 namespace structures {
-    GameObject* addMarkerAtCenter(LevelEditorLayer* editor, bool start);
+    bool isStart(GameObject* object);
+    bool isStop(GameObject* object);
+    // Ставит блок START или STOP в клетку, куда указывает position
+    GameObject* createMarker(LevelEditorLayer* editor, bool start, cocos2d::CCPoint position);
     // Сохраняет выделенную структуру, возвращает её имя
     geode::Result<std::string, std::string> upload(LevelEditorLayer* editor, std::string const& category);
     // Ставит структуру к последнему STOP, а без него в центр экрана

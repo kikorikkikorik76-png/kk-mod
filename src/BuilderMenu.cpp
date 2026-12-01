@@ -1,7 +1,6 @@
 #include "BuilderMenu.hpp"
 #include "Assets.hpp"
 #include "Structures.hpp"
-#include "Ui.hpp"
 
 #include <Geode/binding/EditorUI.hpp>
 #include <Geode/binding/GameObject.hpp>
@@ -39,14 +38,7 @@ bool BuilderMenu::init(EditorPauseLayer* pause) {
     if (!Popup::init(WIDTH, HEIGHT)) return false;
     m_pause = pause;
 
-    m_bgSprite->setVisible(false);
-    m_mainLayer->addChild(ui::panel({ WIDTH, HEIGHT }, ui::BACKGROUND, ui::ACCENT, 1.5f), -1);
-
-    auto sidebar = ui::panel({ 96.f, HEIGHT - 52.f }, ui::SURFACE, ui::SURFACE, 0.f);
-    sidebar->setPosition({ 6.f, 6.f });
-    m_mainLayer->addChild(sidebar, -1);
-
-    this->setTitle("GAMEPLAY BUILDER", "bigFont.fnt", .55f, 23.f);
+    this->setTitle("Gameplay Builder");
 
     m_content = CCNode::create();
     m_content->setContentSize(m_size);
@@ -57,19 +49,14 @@ bool BuilderMenu::init(EditorPauseLayer* pause) {
 }
 
 void BuilderMenu::addButton(
-    std::string const& text, CCPoint position, CCSize size,
-    bool active, geode::Function<void()> action
+    std::string const& text, CCPoint position, float width,
+    char const* background, geode::Function<void()> action
 ) {
-    auto node = ui::panel(
-        size,
-        active ? ui::ACCENT_DARK : ui::ITEM,
-        active ? ui::ACCENT : ui::ITEM_BORDER,
-        1.f
+    // Обычная кнопка игры нужной ширины
+    auto node = ButtonSprite::create(
+        text.c_str(), static_cast<int>(width) * 2, true, "bigFont.fnt", background, 44.f, .8f
     );
-    auto label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
-    label->limitLabelWidth(size.width - 10.f, .38f, .1f);
-    label->setPosition({ size.width / 2.f, size.height / 2.f });
-    node->addChild(label);
+    node->setScale(std::min(.55f, width / node->getContentSize().width));
 
     auto shared = std::make_shared<geode::Function<void()>>(std::move(action));
     auto button = Button::createWithNode(
@@ -97,7 +84,8 @@ void BuilderMenu::refresh() {
     m_content->removeAllChildren();
 
     for (int i = 0; i < static_cast<int>(CATEGORIES.size()); i++) {
-        this->addButton(CATEGORIES[i], { 54.f, HEIGHT - 60.f - i * 26.f }, { 84.f, 22.f }, s_category == i,
+        this->addButton(CATEGORIES[i], { 54.f, HEIGHT - 55.f - i * 27.f }, 82.f,
+            s_category == i ? "GJ_button_02.png" : "GJ_button_04.png",
             [this, i] { s_category = i; m_page = 0; });
     }
 
@@ -110,16 +98,14 @@ void BuilderMenu::refresh() {
     m_page = std::clamp(m_page, 0, pages - 1);
 
     if (assets::ADMIN) {
-        this->addButton("Upload selected", { 221.f, 232.f }, { 220.f, 26.f }, true,
+        this->addButton("Upload selected", { 211.f, 230.f }, 190.f, "GJ_button_01.png",
             [this] { this->saveSelection(); });
-        this->addButton("Export file", { 391.f, 232.f }, { 104.f, 26.f }, false,
+        this->addButton("Export", { 378.f, 230.f }, 110.f, "GJ_button_05.png",
             [this] { this->exportFile(); });
     }
 
-    this->addButton("+ START", { 149.f, 201.f }, { 76.f, 26.f }, false, [this] { this->addMarker(true); });
-    this->addButton("+ STOP", { 231.f, 201.f }, { 76.f, 26.f }, false, [this] { this->addMarker(false); });
-    this->addButton("Auto x1", { 313.f, 201.f }, { 76.f, 26.f }, true, [this] { this->autoBuild(1); });
-    this->addButton("Auto x5", { 395.f, 201.f }, { 76.f, 26.f }, true, [this] { this->autoBuild(5); });
+    this->addButton("Build x1", { 213.f, 200.f }, 120.f, "GJ_button_02.png", [this] { this->autoBuild(1); });
+    this->addButton("Build x5", { 345.f, 200.f }, 120.f, "GJ_button_02.png", [this] { this->autoBuild(5); });
 
     if (list.empty()) {
         this->addText("No structures here yet", { 276.f, 125.f }, .45f);
@@ -136,11 +122,11 @@ void BuilderMenu::refresh() {
         this->addButton(
             fmt::format("{} ({} obj){}", asset.name, std::max<long>(1, count), asset.marks ? "" : " - no START/STOP"),
             { removable ? 255.f : 276.f, y },
-            { removable ? 290.f : 332.f, 27.f }, false,
+            removable ? 280.f : 320.f, "GJ_button_04.png",
             [this, asset] { this->insert(asset); }
         );
         if (removable) {
-            this->addButton("X", { 424.f, y }, { 36.f, 27.f }, false,
+            this->addButton("X", { 424.f, y }, 32.f, "GJ_button_06.png",
                 [this, category = asset.category, name = asset.name] {
                     createQuickPopup(
                         "Delete structure", fmt::format("Delete {}?", name), "Cancel", "Delete",
@@ -154,10 +140,10 @@ void BuilderMenu::refresh() {
         }
     }
 
-    this->addButton("<", { 200.f, 36.f }, { 50.f, 24.f }, false, [this] { m_page--; });
-    this->addText(fmt::format("{} / {}", m_page + 1, pages), { 276.f, 36.f }, .35f);
-    this->addButton(">", { 352.f, 36.f }, { 50.f, 24.f }, false, [this] { m_page++; });
-    this->addText("A structure's START connects to the last STOP in the level", { 276.f, 15.f }, .27f);
+    this->addButton("<", { 200.f, 40.f }, 40.f, "GJ_button_01.png", [this] { m_page--; });
+    this->addText(fmt::format("{} / {}", m_page + 1, pages), { 276.f, 40.f }, .35f);
+    this->addButton(">", { 352.f, 40.f }, 40.f, "GJ_button_01.png", [this] { m_page++; });
+    this->addText("A structure's START connects to the last STOP in the level", { 276.f, 18.f }, .27f);
 }
 
 void BuilderMenu::saveSelection() {
@@ -171,15 +157,6 @@ void BuilderMenu::saveSelection() {
     }
     m_page = 100000;
     Notification::create(fmt::format("Uploaded: {}", result.unwrap()), NotificationIcon::Success)->show();
-}
-
-void BuilderMenu::addMarker(bool start) {
-    auto editor = m_pause->m_editorLayer;
-    if (!editor || !editor->m_editorUI) return;
-
-    auto objects = CCArray::create();
-    if (auto marker = structures::addMarkerAtCenter(editor, start)) objects->addObject(marker);
-    this->finish(objects);
 }
 
 void BuilderMenu::insert(assets::Asset const& asset) {
