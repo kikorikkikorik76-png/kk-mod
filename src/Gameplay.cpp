@@ -140,8 +140,13 @@ namespace gp {
             m_stuck = 0.0;
         }
 
+        if (first) m_ys = s.y;
+        else if (dt > 0.0) m_ys += (s.y - m_ys) * static_cast<float>(std::min(1.0, dt / 0.4));
+
         this->checkPortals(s, commands);
         this->control(s, commands);
+        if (m_settleX < 0.f) this->guard(s, commands);
+        this->walls(s, hazards);
         this->processColumns(false, hazards);
     }
 
@@ -216,13 +221,21 @@ namespace gp {
                     m_lastTap = eventTime;
                 }
                 break;
-            case Mode::Ufo:
+            case Mode::Ufo: {
+                // Под потолком не прыгаем
+                auto it = m_corr.find(static_cast<long>(std::floor(s.x / 30.f)));
+                if (it != m_corr.end()) {
+                    float center = (it->second.first + it->second.second) / 2.f;
+                    float limit = (it->second.second - it->second.first) / 2.f * 0.3f;
+                    if (s.y + 0.2f * m_vy > center + limit) break;
+                }
                 if (!m_holding && eventTime - m_lastTap > 0.08) {
                     press(commands);
                     m_releaseAt = s.time + 0.04;
                     m_lastTap = eventTime;
                 }
                 break;
+            }
             case Mode::Ship:
             case Mode::Wave:
                 if (m_holding) release(commands);
@@ -283,7 +296,8 @@ namespace gp {
             return false;
         }
 
-        float x = s.x + std::max(240.f, m_vx * 1.0f);
+        // Портал только за уже построенным коридором, чтобы пол и потолок под новый режим считались заново
+        float x = std::max(s.x + std::max(240.f, m_vx * 1.0f), static_cast<float>(m_wallCol) * 30.f + 60.f);
         m_settleY = s.y;
         auto add = [&](int id, int kind, int value) {
             Command c;
@@ -392,6 +406,12 @@ namespace gp {
 
         auto const& seg = m_segs[segment];
         Mode mode = seg.mode;
+        auto corridor = m_corr.find(index);
+        if (corridor == m_corr.end()) {
+            this->flush(m_floorRun, false, hazards);
+            this->flush(m_ceilRun, true, hazards);
+            return;
+        }
         bool bounded = isFlying(mode) || mode == Mode::Ball;
 
         // Стиль участка одинаков на протяжении одной доли
@@ -403,8 +423,8 @@ namespace gp {
         bool ceilOn = !empty && bounded && chance(style, 0.7);
         bool spike = chance(style, m_p.spike);
 
-        float floorBase = std::floor((seg.floor + 4.5f) / 30.f) * 30.f;
-        float ceilBase = std::ceil((seg.ceil - 4.5f) / 30.f) * 30.f;
+        float floorBase = corridor->second.first;
+        float ceilBase = corridor->second.second;
         int floorRows = static_cast<int>(std::floor((bottom - margin - floorBase) / 30.f));
         int ceilRows = static_cast<int>(std::floor((ceilBase - (top + margin)) / 30.f));
 
@@ -434,7 +454,7 @@ namespace gp {
         int length = static_cast<int>(run.size());
         int start = 0;
         int count = length;
-        int maxHeight = bounded ? 3 + m_s.difficulty / 3 : m_p.hmax;
+        int maxHeight = bounded ? 20 : m_p.hmax;
 
         if (!bounded) {
             // Группы шипов: чем сложнее, тем чаще самые широкие
@@ -463,5 +483,93 @@ namespace gp {
             }
         }
         run.clear();
+    }
+}
+
+namespace gp {
+    int Director::corridorRows(Mode mode) const {
+        int extra = (9 - std::clamp(m_s.difficulty, 0, 9)) / 2;
+        switch (mode) {
+            case Mode::Ship: return 7 + extra;
+            case Mode::Ufo: return 8 + extra;
+            case Mode::Wave: {
+                int rows = static_cast<int>(std::ceil(m_vx * (m_period / m_p.subdiv) / 30.0)) + 3 + extra;
+                return std::clamp(rows, 6, 14);
+            }
+            case Mode::Ball: return 8;
+            default: return 8;
+        }
+    }
+
+    // Режим игрока в столбце впереди с учётом уже поставленных порталов
+    Mode Director::modeAt(float x) const {
+        Mode mode = m_mode;
+        for (auto const& p : m_portals) {
+            if (p.kind == 0 && !p.checked && p.x <= x) mode = static_cast<Mode>(p.value);
+        }
+        return mode;
+    }
+
+    // Каждый кадр достраивает пол и потолок на расстоянии вперёд от игрока
+    void Director::walls(Sample const& s, std::vector<Hazard>& hazards) {
+        if (!m_wallInit) {
+            m_wallInit = true;
+            m_wallCol = static_cast<long>(std::floor(s.x / 30.f));
+            m_floor = std::max(0.f, std::floor((s.y - s.height / 2.f + 4.5f) / 30.f) * 30.f);
+        }
+        long last = static_cast<long>(std::floor((s.x + std::max(390.f, m_vx * 1.1f)) / 30.f));
+
+        for (; m_wallCol <= last; m_wallCol++) {
+            float cx = static_cast<float>(m_wallCol) * 30.f + 15.f;
+            Mode mode = modeAt(cx);
+            int rows = corridorRows(mode);
+            if (isFlying(mode)) {
+                float target = std::max(0.f, std::round((m_ys - rows * 15.f) / 30.f) * 30.f);
+                // Пол плавно следует за игроком, не больше блока за четыре столбца
+                if (m_wallCol % 4 == 0) {
+                    if (target > m_floor) m_floor += 30.f;
+                    else if (target < m_floor) m_floor -= 30.f;
+                }
+            }
+            float floorTop = m_floor;
+            float ceilBottom = m_floor + rows * 30.f;
+            m_corr[m_wallCol] = { floorTop, ceilBottom };
+
+            for (int r = 0; r < 2; r++) {
+                float y = floorTop - 15.f - 30.f * r;
+                if (y < 0.f) break;
+                hazards.push_back({ BLOCK, cx, y, false });
+                m_wallsPlaced++;
+            }
+            for (int r = 0; r < 2; r++) {
+                hazards.push_back({ BLOCK, cx, ceilBottom + 15.f + 30.f * r, false });
+                m_wallsPlaced++;
+            }
+        }
+    }
+
+    // Страховка: не даёт летающему режиму уйти к стене между долями
+    void Director::guard(Sample const& s, std::vector<Command>& commands) {
+        auto it = m_corr.find(static_cast<long>(std::floor(s.x / 30.f)));
+        if (it == m_corr.end()) return;
+        float center = (it->second.first + it->second.second) / 2.f;
+        float limit = (it->second.second - it->second.first) / 2.f * 0.42f;
+        float y = s.y + 0.18f * m_vy;
+        switch (s.mode) {
+            case Mode::Ship:
+            case Mode::Wave:
+                if (y > center + limit) release(commands);
+                else if (y < center - limit) press(commands);
+                break;
+            case Mode::Ufo:
+                if (y < center - limit && !m_holding && s.time - m_lastTap > 0.1) {
+                    press(commands);
+                    m_releaseAt = s.time + 0.04;
+                    m_lastTap = s.time;
+                }
+                break;
+            default:
+                break;
+        }
     }
 }

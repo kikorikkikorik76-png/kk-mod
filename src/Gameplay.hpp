@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 // Логика построения геймплея. Не зависит от игры, поэтому проверяется отдельно.
@@ -77,6 +78,7 @@ namespace gp {
         int portalsRemoved() const { return m_portalsRemoved; }
         int hazardsPlaced() const { return m_hazardsPlaced; }
         int presses() const { return m_presses; }
+        int wallsPlaced() const { return m_wallsPlaced; }
 
     private:
         struct Seg {
@@ -115,6 +117,10 @@ namespace gp {
         void processColumn(long index, std::vector<Hazard>& hazards);
         void flush(std::vector<Col>& run, bool ceiling, std::vector<Hazard>& hazards);
         double segmentLength();
+        void walls(Sample const& s, std::vector<Hazard>& hazards);
+        void guard(Sample const& s, std::vector<Command>& commands);
+        Mode modeAt(float x) const;
+        int corridorRows(Mode mode) const;
 
         Settings m_s;
         struct Params {
@@ -163,6 +169,14 @@ namespace gp {
         std::vector<Col> m_floorRun;
         std::vector<Col> m_ceilRun;
         long m_winCols = 8;
+
+        // Коридор: пол и потолок для каждого столбца, ставится заранее перед игроком
+        std::map<long, std::pair<float, float>> m_corr;
+        bool m_wallInit = false;
+        long m_wallCol = 0;
+        float m_floor = 0.f;
+        float m_ys = 0.f;
+        int m_wallsPlaced = 0;
 
         int m_portalsPlaced = 0;
         int m_portalsRemoved = 0;

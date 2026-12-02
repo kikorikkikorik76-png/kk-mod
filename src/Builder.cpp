@@ -49,8 +49,8 @@ namespace {
         editor->m_editorUI->updateButtons();
         Notification::create(
             fmt::format(
-                "Built: {} obstacles, {} portals, {} clicks",
-                run->director->hazardsPlaced(), run->director->portalsPlaced() - run->director->portalsRemoved(),
+                "Built: {} obstacles, {} wall blocks, {} portals, {} clicks",
+                run->director->hazardsPlaced(), run->director->wallsPlaced(), run->director->portalsPlaced() - run->director->portalsRemoved(),
                 run->director->presses()
             ),
             NotificationIcon::Success
