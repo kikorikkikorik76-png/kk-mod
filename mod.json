@@ -4,8 +4,8 @@
 		"android": "2.2091"
 	},
 	"id": "kikorik.kk-mod",
-	"name": "Gameplay Builder",
-	"version": "v2.1.0",
+	"name": "Decor Builder",
+	"version": "v3.0.0",
 	"developer": "kikorik",
-	"description": "Press Build gameplay: the mod plays a playtest to the beat of your music and builds spikes, blocks, portals and speed changes as it goes"
+	"description": "Press Decor Builder in the editor pause menu: the mod finds blocks, spikes and saws and decorates ceilings, floors, walls, corners, fills and the background"
 }

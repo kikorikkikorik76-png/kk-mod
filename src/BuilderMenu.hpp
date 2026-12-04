@@ -1,12 +1,11 @@
 #pragma once
 
-#include "Gameplay.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/binding/EditorPauseLayer.hpp>
 #include <Geode/ui/Popup.hpp>
 
-// Окно Gameplay Builder в редакторе
+// Окно Decor Builder в редакторе
 class BuilderMenu : public geode::Popup {
 protected:
     geode::Ref<EditorPauseLayer> m_pause;

@@ -5,21 +5,14 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <memory>
 
 using namespace geode::prelude;
 
 namespace {
-    constexpr std::array<char const*, 10> DIFFICULTY_NAMES = {
-        "Easy", "Normal", "Hard", "Harder", "Insane", "Easy Demon",
-        "Medium Demon", "Hard Demon", "Insane Demon", "Extreme Demon"
-    };
-    constexpr std::array<char const*, gp::MODE_COUNT> MODE_NAMES = {
-        "Cube", "Ship", "Ball", "UFO", "Wave", "Robot", "Spider", "Swing"
-    };
+    constexpr std::array<char const*, 3> DENSITY_NAMES = { "Low", "Medium", "High" };
     constexpr float WIDTH = 380.f;
-    constexpr float HEIGHT = 290.f;
+    constexpr float HEIGHT = 250.f;
 
     int savedInt(char const* key, int fallback) {
         return static_cast<int>(Mod::get()->getSavedValue<int64_t>(key, fallback));
@@ -39,7 +32,7 @@ BuilderMenu* BuilderMenu::create(EditorPauseLayer* pause) {
 bool BuilderMenu::init(EditorPauseLayer* pause) {
     if (!Popup::init(WIDTH, HEIGHT)) return false;
     m_pause = pause;
-    this->setTitle("Gameplay Builder");
+    this->setTitle("Decor Builder");
 
     m_content = CCNode::create();
     m_content->setContentSize(m_size);
@@ -83,64 +76,47 @@ void BuilderMenu::addText(std::string const& text, CCPoint position, float scale
 void BuilderMenu::refresh() {
     m_content->removeAllChildren();
     auto mod = Mod::get();
-    int difficulty = std::clamp(savedInt("difficulty", 3), 0, 9);
-    int bpm = std::clamp(savedInt("bpm", 120), 30, 400);
-    int offset = std::clamp(savedInt("offset", 0), 0, 2000);
-
+    int style = std::clamp(savedInt("style", 0), 0, builder::STYLE_COUNT - 1);
+    int density = std::clamp(savedInt("density", 1), 0, 2);
     float cx = WIDTH / 2.f;
 
-    this->addText("Difficulty", { cx, 238.f }, .5f);
-    this->addButton("<", { 50.f, 212.f }, 36.f, "GJ_button_01.png", [mod, difficulty] {
-        mod->setSavedValue<int64_t>("difficulty", std::max(0, difficulty - 1));
+    this->addText("Style", { cx, 198.f }, .5f);
+    this->addButton("<", { 50.f, 172.f }, 36.f, "GJ_button_01.png", [mod, style] {
+        mod->setSavedValue<int64_t>("style", (style + builder::STYLE_COUNT - 1) % builder::STYLE_COUNT);
     });
-    this->addText(DIFFICULTY_NAMES[difficulty], { cx, 212.f }, .6f);
-    this->addButton(">", { WIDTH - 50.f, 212.f }, 36.f, "GJ_button_01.png", [mod, difficulty] {
-        mod->setSavedValue<int64_t>("difficulty", std::min(9, difficulty + 1));
-    });
-
-    this->addText("BPM of the music", { cx, 180.f }, .5f);
-    this->addButton("-5", { 70.f, 154.f }, 40.f, "GJ_button_04.png", [mod, bpm] {
-        mod->setSavedValue<int64_t>("bpm", std::max(30, bpm - 5));
-    });
-    this->addButton("-1", { 114.f, 154.f }, 36.f, "GJ_button_04.png", [mod, bpm] {
-        mod->setSavedValue<int64_t>("bpm", std::max(30, bpm - 1));
-    });
-    this->addText(std::to_string(bpm), { cx, 154.f }, .7f);
-    this->addButton("+1", { WIDTH - 114.f, 154.f }, 36.f, "GJ_button_04.png", [mod, bpm] {
-        mod->setSavedValue<int64_t>("bpm", std::min(400, bpm + 1));
-    });
-    this->addButton("+5", { WIDTH - 70.f, 154.f }, 40.f, "GJ_button_04.png", [mod, bpm] {
-        mod->setSavedValue<int64_t>("bpm", std::min(400, bpm + 5));
+    this->addText(builder::styleName(style), { cx, 172.f }, .65f);
+    this->addButton(">", { WIDTH - 50.f, 172.f }, 36.f, "GJ_button_01.png", [mod, style] {
+        mod->setSavedValue<int64_t>("style", (style + 1) % builder::STYLE_COUNT);
     });
 
-    this->addText("First beat offset (ms)", { cx, 122.f }, .5f);
-    this->addButton("-50", { 70.f, 96.f }, 44.f, "GJ_button_04.png", [mod, offset] {
-        mod->setSavedValue<int64_t>("offset", std::max(0, offset - 50));
+    this->addText("Amount", { cx, 136.f }, .5f);
+    this->addButton("<", { 50.f, 110.f }, 36.f, "GJ_button_01.png", [mod, density] {
+        mod->setSavedValue<int64_t>("density", std::max(0, density - 1));
     });
-    this->addButton("-10", { 118.f, 96.f }, 40.f, "GJ_button_04.png", [mod, offset] {
-        mod->setSavedValue<int64_t>("offset", std::max(0, offset - 10));
-    });
-    this->addText(std::to_string(offset), { cx, 96.f }, .7f);
-    this->addButton("+10", { WIDTH - 118.f, 96.f }, 40.f, "GJ_button_04.png", [mod, offset] {
-        mod->setSavedValue<int64_t>("offset", std::min(2000, offset + 10));
-    });
-    this->addButton("+50", { WIDTH - 70.f, 96.f }, 44.f, "GJ_button_04.png", [mod, offset] {
-        mod->setSavedValue<int64_t>("offset", std::min(2000, offset + 50));
+    this->addText(DENSITY_NAMES[density], { cx, 110.f }, .65f);
+    this->addButton(">", { WIDTH - 50.f, 110.f }, 36.f, "GJ_button_01.png", [mod, density] {
+        mod->setSavedValue<int64_t>("density", std::min(2, density + 1));
     });
 
-    this->addButton("Build gameplay", { cx, 46.f }, 200.f, "GJ_button_01.png", [this] { this->build(); });
+    this->addButton("Decorate", { cx, 54.f }, 180.f, "GJ_button_01.png", [this] { this->build(); });
 }
 
 void BuilderMenu::build() {
-    auto mod = Mod::get();
-    gp::Settings settings;
-    settings.difficulty = std::clamp(savedInt("difficulty", 3), 0, 9);
-    settings.bpm = std::clamp(savedInt("bpm", 120), 30, 400);
-    settings.offset = savedInt("offset", 0) / 1000.0;
-    settings.seed = static_cast<unsigned>(std::time(nullptr));
+    int style = std::clamp(savedInt("style", 0), 0, builder::STYLE_COUNT - 1);
+    int density = std::clamp(savedInt("density", 1), 0, 2);
 
     Ref<EditorPauseLayer> pause = m_pause;
     this->onClose(nullptr);
     pause->onResume(nullptr);
-    builder::start(settings);
+
+    auto result = builder::run(style, density);
+    if (!result.error.empty()) {
+        Notification::create(result.error, NotificationIcon::Warning)->show();
+        return;
+    }
+    Notification::create(
+        fmt::format("Placed {} decor objects ({} blocks, {} hazards, {} in pool)",
+            result.placed, result.blocks, result.hazards, result.poolSize),
+        NotificationIcon::Success
+    )->show();
 }

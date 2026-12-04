@@ -29,7 +29,7 @@ class $modify(KKEditorPause, EditorPauseLayer) {
         // Та же зелёная кнопка и тот же шрифт, что у остальных, и того же размера
         auto make = [](int width, float height) {
             return ButtonSprite::create(
-                "Gameplay Builder", width, true, "goldFont.fnt", "GJ_button_01.png", height, .8f
+                "Decor Builder", width, true, "goldFont.fnt", "GJ_button_01.png", height, .8f
             );
         };
         int width = static_cast<int>(size.width);
